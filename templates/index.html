@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Team Availability</title>
+<!-- Google Fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;display=swap" rel="stylesheet"/>
+<!-- Material Symbols -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-background": "#191c1e",
+                        "outline": "#6c7a71",
+                        "on-surface": "#191c1e",
+                        "surface-variant": "#e0e3e5",
+                        "surface-container": "#eceef0",
+                        "background": "#f7f9fb",
+                        "on-secondary": "#ffffff",
+                        "primary-container": "#10b981",
+                        "surface-container-lowest": "#ffffff",
+                        "on-surface-variant": "#3c4a42",
+                        "surface-container-low": "#f2f4f6",
+                        "surface": "#f7f9fb",
+                        "secondary": "#505f76",
+                        "surface-container-highest": "#e0e3e5",
+                        "surface-container-high": "#e6e8ea",
+                        "on-primary": "#ffffff",
+                        "surface-dim": "#d8dadc",
+                        "outline-variant": "#bbcabf",
+                        "primary": "#006c49"
+                    },
+                    "fontFamily": {
+                        "headline-md": ["Inter"],
+                        "headline-md-mobile": ["Inter"],
+                        "label-caps": ["Inter"],
+                        "body-md": ["Inter"],
+                        "display-lg": ["Inter"],
+                        "body-sm": ["Inter"],
+                        "title-sm": ["Inter"]
+                    }
+                },
+            },
+        }
+</script>
+<style>
+    body {
+        font-family: 'Inter', sans-serif;
+        background-color: #f7f9fb;
+        -webkit-tap-highlight-color: transparent;
+        min-height: 100vh;
+    }
+    .material-symbols-outlined {
+        font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+</style>
+</head>
+<body class="bg-background text-on-background min-h-screen flex flex-col items-center">
+<!-- TopAppBar -->
+<header class="w-full top-0 sticky z-50 bg-surface dark:bg-surface-dim shadow-sm flex items-center justify-between px-4 h-16">
+    <div class="flex items-center gap-4">
+        <span class="material-symbols-outlined text-primary" data-icon="groups">groups</span>
+        <h1 class="font-headline-md-mobile text-xl font-semibold text-on-surface">Team Availability</h1>
+    </div>
+</header>
+
+<!-- Main Content Canvas -->
+<main class="w-full max-w-[1280px] px-4 md:px-6 py-6 flex-1 pb-16 grid grid-cols-1 lg:grid-cols-2 gap-8">
+    
+    <!-- LEFT COLUMN: Management -->
+    <div>
+        <div class="mb-6">
+            <h2 class="font-display-lg text-2xl font-bold text-on-surface">Manage Team</h2>
+            <p class="font-body-md text-sm text-on-surface-variant mt-1">Add members and update their status.</p>
+        </div>
+
+        <!-- Add Team Member Form -->
+        <div class="mb-8 bg-surface-container-lowest p-6 rounded-xl shadow-[0px_1px_3px_rgba(0,0,0,0.05)] border border-outline-variant/30">
+            <h3 class="font-title-sm text-lg font-semibold mb-4 text-on-surface">Add Team Member</h3>
+            <form id="add-member-form" class="flex flex-col gap-4">
+                <input type="text" id="member-name" placeholder="Name (e.g. Jane Doe)" required
+                       class="w-full rounded-lg border-outline-variant bg-surface-container-lowest text-on-surface focus:border-primary focus:ring-primary placeholder-on-surface-variant/60" />
+                <input type="text" id="member-role" placeholder="Role (e.g. Developer)" required
+                       class="w-full rounded-lg border-outline-variant bg-surface-container-lowest text-on-surface focus:border-primary focus:ring-primary placeholder-on-surface-variant/60" />
+                <button type="submit" class="bg-primary hover:bg-primary/90 text-white font-semibold py-2 px-6 rounded-lg transition-colors active:scale-95">
+                    Add Member
+                </button>
+            </form>
+        </div>
+
+        <!-- Editable Team List Container -->
+        <div id="editable-team-list" class="grid grid-cols-1 gap-4">
+            <div class="text-on-surface-variant">Loading team...</div>
+        </div>
+    </div>
+
+    <!-- RIGHT COLUMN: Read-Only Public Board -->
+    <div>
+        <div class="mb-6">
+            <h2 class="font-display-lg text-2xl font-bold text-on-surface">Public Status Board</h2>
+            <p class="font-body-md text-sm text-on-surface-variant mt-1">View-only status for the team.</p>
+        </div>
+        
+        <div class="bg-surface-container-lowest rounded-xl shadow-[0px_1px_3px_rgba(0,0,0,0.05)] border border-outline-variant/30 overflow-hidden">
+            <ul id="readonly-team-list" class="divide-y divide-outline-variant/20">
+                <li class="p-6 text-on-surface-variant">Loading public board...</li>
+            </ul>
+        </div>
+    </div>
+
+</main>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const editableTeamList = document.getElementById('editable-team-list');
+        const readonlyTeamList = document.getElementById('readonly-team-list');
+        const addMemberForm = document.getElementById('add-member-form');
+
+        // Fetch and render team
+        async function fetchTeam() {
+            try {
+                const response = await fetch('/api/team');
+                const team = await response.json();
+                renderTeam(team);
+            } catch (err) {
+                editableTeamList.innerHTML = '<div class="text-red-500">Failed to load team data.</div>';
+                readonlyTeamList.innerHTML = '<li class="p-6 text-red-500">Failed to load team data.</li>';
+                console.error(err);
+            }
+        }
+
+        function renderTeam(team) {
+            editableTeamList.innerHTML = '';
+            readonlyTeamList.innerHTML = '';
+            
+            if (team.length === 0) {
+                editableTeamList.innerHTML = '<div class="text-on-surface-variant">No team members found.</div>';
+                readonlyTeamList.innerHTML = '<li class="p-6 text-on-surface-variant">No team members found.</li>';
+                return;
+            }
+
+            team.forEach(member => {
+                const isAvail = member.is_available;
+                
+                // Colors for the status dot and text
+                const dotColorClass = isAvail ? 'bg-primary-container' : 'bg-outline';
+                const labelColorClass = isAvail ? 'text-primary' : 'text-on-surface-variant';
+                const labelText = isAvail ? 'Available' : 'Busy';
+
+                // 1. Render Editable Item (Left Column)
+                const editDiv = document.createElement('div');
+                editDiv.className = 'bg-surface-container-lowest p-4 rounded-xl shadow-[0px_1px_3px_rgba(0,0,0,0.05),0px_10px_15px_-3px_rgba(0,0,0,0.08)] flex items-center justify-between border border-outline-variant/10';
+                
+                editDiv.innerHTML = `
+                    <div class="flex items-center gap-4">
+                        <div class="relative">
+                            <img alt="${escapeHTML(member.name)}" src="${escapeHTML(member.avatar_url)}" class="w-12 h-12 rounded-full object-cover bg-surface-variant/20" />
+                            <span class="status-dot absolute bottom-0 right-0 w-3 h-3 ${dotColorClass} border-2 border-white rounded-full transition-colors duration-200"></span>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-semibold text-on-surface">${escapeHTML(member.name)}</h3>
+                            <p class="text-sm text-on-surface-variant">${escapeHTML(member.role)}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <select class="status-select rounded-lg border-outline-variant bg-surface-container text-on-surface text-sm font-semibold focus:border-primary focus:ring-primary cursor-pointer py-1.5 pl-3 pr-8" data-id="${member.id}">
+                            <option value="true" ${isAvail ? 'selected' : ''} class="text-primary font-semibold">Available</option>
+                            <option value="false" ${!isAvail ? 'selected' : ''} class="text-on-surface-variant font-semibold">Busy</option>
+                        </select>
+                    </div>
+                `;
+                editableTeamList.appendChild(editDiv);
+
+
+                // 2. Render Read-Only Item (Right Column)
+                const readOnlyLi = document.createElement('li');
+                readOnlyLi.className = 'p-4 flex items-center justify-between hover:bg-surface-container-low transition-colors duration-150';
+                readOnlyLi.id = `readonly-member-${member.id}`;
+                readOnlyLi.innerHTML = `
+                    <div class="flex items-center gap-4">
+                        <img alt="${escapeHTML(member.name)}" src="${escapeHTML(member.avatar_url)}" class="w-10 h-10 rounded-full object-cover bg-surface-variant/20" />
+                        <div>
+                            <h3 class="font-semibold text-on-surface">${escapeHTML(member.name)}</h3>
+                            <p class="text-xs text-on-surface-variant">${escapeHTML(member.role)}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="status-dot w-2 h-2 ${dotColorClass} rounded-full transition-colors duration-200"></span>
+                        <span class="status-label text-sm font-semibold uppercase tracking-wider ${labelColorClass} transition-colors duration-200">${labelText}</span>
+                    </div>
+                `;
+                readonlyTeamList.appendChild(readOnlyLi);
+            });
+
+            // Attach event listeners to select dropdowns
+            document.querySelectorAll('.status-select').forEach(select => {
+                select.addEventListener('change', handleStatusChange);
+            });
+        }
+
+        // Handle Status Change
+        async function handleStatusChange(e) {
+            const memberId = e.target.dataset.id;
+            const isAvailable = e.target.value === 'true';
+            const originalValue = e.target.value === 'true' ? 'false' : 'true';
+            
+            // Optimistic Visual Update for both lists
+            updateDot(e.target, isAvailable);
+            updateReadOnlyItem(memberId, isAvailable);
+
+            try {
+                const response = await fetch(`/api/team/${memberId}/status`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ is_available: isAvailable })
+                });
+                
+                if (!response.ok) {
+                    throw new Error('Failed to update status on server');
+                }
+                
+                const data = await response.json();
+                
+                // If server returns different state, revert
+                if (data.is_available !== isAvailable) {
+                    e.target.value = String(data.is_available);
+                    updateDot(e.target, data.is_available);
+                    updateReadOnlyItem(memberId, data.is_available);
+                }
+                
+            } catch (err) {
+                console.error(err);
+                // Revert on error
+                e.target.value = originalValue;
+                updateDot(e.target, originalValue === 'true');
+                updateReadOnlyItem(memberId, originalValue === 'true');
+                alert("Could not update availability status.");
+            }
+        }
+
+        function updateDot(selectElement, isAvailable) {
+            const parentRow = selectElement.closest('.bg-surface-container-lowest');
+            const dot = parentRow.querySelector('.status-dot');
+
+            if (isAvailable) {
+                dot.classList.remove('bg-outline');
+                dot.classList.add('bg-primary-container');
+            } else {
+                dot.classList.remove('bg-primary-container');
+                dot.classList.add('bg-outline');
+            }
+        }
+
+        function updateReadOnlyItem(memberId, isAvailable) {
+            const row = document.getElementById(`readonly-member-${memberId}`);
+            if (!row) return;
+
+            const dot = row.querySelector('.status-dot');
+            const label = row.querySelector('.status-label');
+
+            if (isAvailable) {
+                dot.classList.remove('bg-outline');
+                dot.classList.add('bg-primary-container');
+                label.textContent = 'Available';
+                label.classList.remove('text-on-surface-variant');
+                label.classList.add('text-primary');
+            } else {
+                dot.classList.remove('bg-primary-container');
+                dot.classList.add('bg-outline');
+                label.textContent = 'Busy';
+                label.classList.remove('text-primary');
+                label.classList.add('text-on-surface-variant');
+            }
+        }
+
+        // Handle Add Member
+        addMemberForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const nameInput = document.getElementById('member-name');
+            const roleInput = document.getElementById('member-role');
+            const btn = e.target.querySelector('button');
+            
+            const name = nameInput.value.trim();
+            const role = roleInput.value.trim();
+            
+            if (!name || !role) return;
+
+            btn.disabled = true;
+            btn.textContent = 'Adding...';
+
+            try {
+                const response = await fetch('/api/team', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, role })
+                });
+
+                if (response.ok) {
+                    nameInput.value = '';
+                    roleInput.value = '';
+                    // Reload the team list to include the new member
+                    await fetchTeam();
+                } else {
+                    alert('Failed to add team member.');
+                }
+            } catch (err) {
+                console.error(err);
+                alert('An error occurred while adding the team member.');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Add Member';
+            }
+        });
+
+        function escapeHTML(str) {
+            if (!str) return '';
+            return String(str).replace(/[&<>'"]/g, 
+                tag => ({
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    "'": '&#39;',
+                    '"': '&quot;'
+                }[tag] || tag)
+            );
+        }
+
+        // Initialize on load
+        fetchTeam();
+    });
+</script>
+</body></html>
